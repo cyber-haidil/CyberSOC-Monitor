@@ -4,7 +4,7 @@ import {
   LineChart, Line, RadarChart, Radar, PolarGrid, PolarAngleAxis,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend
 } from "recharts";
-import { listenToLogs, listenToAlerts } from "./firebaseService";
+
 
 // ── Palette & constants ────────────────────────────────────────────────────
 const C = {
@@ -1269,28 +1269,67 @@ export default function App() {
   const [notifications, setNotifications] = useState([]);
   const knownAlertIds = useRef(new Set());
 
-  // Live log ingestion — REAL data from Firebase (Kali logs via agent.js)
-  useEffect(() => {
-    listenToLogs((realLogs) => {
-      setLogs(realLogs);
-    });
+  // Live log ingestion — Node.js backend
+useEffect(() => {
+  const API_URL = import.meta.env.VITE_API_URL || "";
 
-    listenToAlerts((realAlerts) => {
-      // Detect brand-new alerts to show as toast notifications
-      const fresh = realAlerts.filter(a => !knownAlertIds.current.has(a.id));
-      fresh.forEach(a => knownAlertIds.current.add(a.id));
+  const fetchSOCData = async () => {
+    try {
+      const [logsResponse, alertsResponse] = await Promise.all([
+        fetch(`${API_URL}/api/logs`),
+        fetch(`${API_URL}/api/alerts`)
+      ]);
+
+      if (!logsResponse.ok) {
+        throw new Error(`Logs API error: ${logsResponse.status}`);
+      }
+
+      if (!alertsResponse.ok) {
+        throw new Error(`Alerts API error: ${alertsResponse.status}`);
+      }
+
+      const realLogs = await logsResponse.json();
+      const realAlerts = await alertsResponse.json();
+
+      setLogs(Array.isArray(realLogs) ? realLogs : []);
+
+      const fresh = Array.isArray(realAlerts)
+        ? realAlerts.filter(
+            a => !knownAlertIds.current.has(a.id)
+          )
+        : [];
+
+      fresh.forEach(a => {
+        knownAlertIds.current.add(a.id);
+      });
 
       if (fresh.length > 0) {
         setNotifications(prev => [
-          ...fresh.map(a => ({ id: Date.now() + Math.random(), ...a })),
+          ...fresh.map(a => ({
+            id: Date.now() + Math.random(),
+            ...a
+          })),
           ...prev
         ].slice(0, 5));
       }
 
-      // Newest first
-      setAlerts([...realAlerts].reverse());
-    });
-  }, []);
+      setAlerts(
+        Array.isArray(realAlerts)
+          ? [...realAlerts].reverse()
+          : []
+      );
+
+    } catch (error) {
+      console.error("SOC backend connection error:", error);
+    }
+  };
+
+  fetchSOCData();
+
+  const interval = setInterval(fetchSOCData, 5000);
+
+  return () => clearInterval(interval);
+}, []);
 
   // Auto-dismiss notifications
   useEffect(() => {
@@ -1298,6 +1337,7 @@ export default function App() {
       const t = setTimeout(() => setNotifications(prev => prev.slice(0,-1)), 4000);
       return () => clearTimeout(t);
     }
+
   }, [notifications]);
 
   const critCount = alerts.filter(a=>a.severity==="Critical").length;
