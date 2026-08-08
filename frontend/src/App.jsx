@@ -192,25 +192,70 @@ function LiveDot({ active }) {
 
 // ── Page: Dashboard ────────────────────────────────────────────────────────
 function Dashboard({ logs, alerts }) {
-  const [timeline] = useState(genTimeline);
-  const [topSrcIPs] = useState(() => genTopIPs(true));
-  const [sevPie] = useState(genSeverityPie);
-  const [mitreHeat] = useState(genMitreHeat);
+  const timeline = [];
+const topSrcIPs = [];
+const sevPie = [];
+const mitreHeat = [];
 
   const stats = [
-    { label: "Total Events", value: rnd(48000,52000), icon: "📊", color: C.blue, delta: 12 },
-    { label: "Critical Alerts", value: rnd(40,80), icon: "🔴", color: C.red, delta: 23 },
-    { label: "High Alerts", value: rnd(120,200), icon: "🟠", color: C.orange, delta: 8 },
-    { label: "Medium Alerts", value: rnd(300,500), icon: "🟡", color: C.yellow, delta: -5 },
-    { label: "Active Incidents", value: rnd(8,20), icon: "⚡", color: C.purple, delta: 4 },
-    { label: "Failed Logins", value: rnd(200,400), icon: "🔐", color: C.red, delta: 31 },
-    { label: "Malware Detected", value: rnd(5,25), icon: "🦠", color: C.orange, delta: 15 },
-    { label: "Network Conns", value: rnd(10000,20000), icon: "🌐", color: C.cyan, delta: 2 },
-    { label: "Threat Intel Hits", value: rnd(80,150), icon: "🎯", color: C.purple, delta: 7 },
-    { label: "Endpoints Online", value: rnd(240,280), icon: "💻", color: C.green, delta: -1 },
-    { label: "Ransomware Alerts", value: rnd(0,5), icon: "🔒", color: C.red, delta: 0 },
-    { label: "Suspicious Procs", value: rnd(30,70), icon: "⚙️", color: C.yellow, delta: 18 },
-  ];
+  { label: "Total Events", value: logs.length, icon: "📊", color: C.blue, delta: 0 },
+
+  { label: "Critical Alerts",
+    value: logs.filter(l => l.severity === "Critical").length,
+    icon: "🔴", color: C.red, delta: 0 },
+
+  { label: "High Alerts",
+    value: logs.filter(l => l.severity === "High").length,
+    icon: "🟠", color: C.orange, delta: 0 },
+
+  { label: "Medium Alerts",
+    value: logs.filter(l => l.severity === "Medium").length,
+    icon: "🟡", color: C.yellow, delta: 0 },
+
+  { label: "Active Incidents",
+    value: alerts.filter(a => a.status !== "Closed").length,
+    icon: "⚡", color: C.purple, delta: 0 },
+
+  { label: "Failed Logins",
+    value: logs.filter(l =>
+      l.rule?.toLowerCase().includes("brute") ||
+      l.rule?.toLowerCase().includes("login")
+    ).length,
+    icon: "🔐", color: C.red, delta: 0 },
+
+  { label: "Malware Detected",
+    value: logs.filter(l =>
+      l.rule?.toLowerCase().includes("malware") ||
+      l.process?.toLowerCase().includes("mimikatz")
+    ).length,
+    icon: "🦠", color: C.orange, delta: 0 },
+
+  { label: "Network Conns",
+    value: logs.filter(l =>
+      l.source === "Firewall" || l.source === "Suricata"
+    ).length,
+    icon: "🌐", color: C.cyan, delta: 0 },
+
+  { label: "Threat Intel Hits",
+    value: logs.filter(l => l.mitre).length,
+    icon: "🎯", color: C.purple, delta: 0 },
+
+  { label: "Endpoints Online",
+    value: new Set(logs.map(l => l.host).filter(Boolean)).size,
+    icon: "💻", color: C.green, delta: 0 },
+
+  { label: "Ransomware Alerts",
+    value: logs.filter(l =>
+      l.rule?.toLowerCase().includes("ransomware")
+    ).length,
+    icon: "🔒", color: C.red, delta: 0 },
+
+  { label: "Suspicious Procs",
+    value: logs.filter(l =>
+      ["mimikatz.exe", "powershell.exe", "cmd.exe"].includes(l.process)
+    ).length,
+    icon: "⚙️", color: C.yellow, delta: 0 },
+];
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
@@ -1197,14 +1242,14 @@ function Settings() {
           <SectionHeader title="Integrations" subtitle="Connected security tools and data sources"/>
           <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(250px,1fr))", gap:10 }}>
             {[
-              { name:"Wazuh SIEM", status:"Connected", icon:"🛡️", events:"12,430" },
-              { name:"CrowdStrike EDR", status:"Connected", icon:"🦅", events:"8,201" },
-              { name:"Microsoft Sentinel", status:"Connected", icon:"☁️", events:"5,890" },
-              { name:"AWS CloudTrail", status:"Connected", icon:"🌩️", events:"3,102" },
-              { name:"Suricata IDS", status:"Connected", icon:"🔍", events:"9,887" },
-              { name:"Zeek Network", status:"Disconnected", icon:"🌐", events:"-" },
-              { name:"QRadar", status:"Disconnected", icon:"📡", events:"-" },
-              { name:"Elastic SIEM", status:"Connected", icon:"🔎", events:"21,003" },
+              { name:"Wazuh SIEM", status:"Disconnected", icon:"🛡️", events:"0" },
+              { name:"CrowdStrike EDR", status:"Disconnected", icon:"🦅", events:"0" },
+              { name:"Microsoft Sentinel", status:"Disconnected", icon:"☁️", events:"0" },
+              { name:"AWS CloudTrail", status:"Disconnected", icon:"🌩️", events:"0" },
+              { name:"Suricata IDS", status:"Disconnected", icon:"🔍", events:"0" },
+              { name:"Zeek Network", status:"Disconnected", icon:"🌐", events:"0" },
+              { name:"QRadar", status:"Disconnected", icon:"📡", events:"0" },
+              { name:"Elastic SIEM", status:"Disconnected", icon:"🔎", events:"0" },
             ].map(i=>(
               <div key={i.name} style={{ background:C.surface, border:`1px solid ${i.status==="Connected"?C.green:C.border}30`, borderRadius:10, padding:16 }}>
                 <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
